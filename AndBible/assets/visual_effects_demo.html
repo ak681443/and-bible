@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<title>Visual Effects Demo</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; position: absolute; top: 0; left: 0; }
+  #overlay {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  #verse-container {
+    text-align: center;
+    padding: 24px 32px;
+    max-width: 90%;
+  }
+  .verse-text {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 20px;
+    color: #fff;
+    text-shadow: 0 0 20px rgba(180,140,255,0.9), 0 0 60px rgba(100,80,200,0.6);
+    line-height: 1.6;
+    opacity: 0;
+    transition: opacity 2s ease-in-out;
+  }
+  .verse-ref {
+    font-family: Georgia, serif;
+    font-size: 13px;
+    color: #aaa;
+    text-shadow: 0 0 10px rgba(150,120,255,0.8);
+    margin-top: 10px;
+    opacity: 0;
+    transition: opacity 2s ease-in-out;
+  }
+  .visible { opacity: 1; }
+  #title {
+    position: absolute;
+    top: 16px;
+    width: 100%;
+    text-align: center;
+    font-family: Georgia, serif;
+    font-size: 12px;
+    letter-spacing: 4px;
+    color: rgba(180,160,255,0.5);
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<canvas id="fx"></canvas>
+<div id="title">And Bible &mdash; Visual Effects Demo</div>
+<div id="overlay">
+  <div id="verse-container">
+    <div class="verse-text" id="vt"></div>
+    <div class="verse-ref"  id="vr"></div>
+  </div>
+</div>
+
+<script>
+// ── Verses ────────────────────────────────────────────────────────────────────
+var VERSES = [
+  { text: "In the beginning God created the heavens and the earth.",
+    ref:  "Genesis 1:1" },
+  { text: "The Lord is my shepherd; I shall not want.",
+    ref:  "Psalm 23:1" },
+  { text: "For God so loved the world that he gave his one and only Son.",
+    ref:  "John 3:16" },
+  { text: "I am the light of the world. Whoever follows me will never walk in darkness.",
+    ref:  "John 8:12" },
+  { text: "I can do all things through Christ who strengthens me.",
+    ref:  "Philippians 4:13" },
+  { text: "The Lord bless you and keep you; the Lord make his face shine on you.",
+    ref:  "Numbers 6:24-25" },
+  { text: "Be still, and know that I am God.",
+    ref:  "Psalm 46:10" },
+  { text: "And we know that in all things God works for the good of those who love him.",
+    ref:  "Romans 8:28" }
+];
+
+// ── Canvas setup ──────────────────────────────────────────────────────────────
+var bg  = document.getElementById('bg');
+var fx  = document.getElementById('fx');
+var bgc = bg.getContext('2d');
+var fxc = fx.getContext('2d');
+var W, H;
+
+function resize() {
+  W = window.innerWidth  || document.documentElement.clientWidth  || 360;
+  H = window.innerHeight || document.documentElement.clientHeight || 640;
+  bg.width  = fx.width  = W;
+  bg.height = fx.height = H;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ── Stars ─────────────────────────────────────────────────────────────────────
+var STAR_COUNT = 180;
+var stars = [];
+function initStars() {
+  stars = [];
+  for (var i = 0; i < STAR_COUNT; i++) {
+    stars.push({
+      x:     Math.random() * W,
+      y:     Math.random() * H,
+      r:     0.4 + Math.random() * 1.6,
+      alpha: 0.3 + Math.random() * 0.7,
+      speed: 0.2 + Math.random() * 0.5,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+}
+initStars();
+
+// ── Aurora bands ──────────────────────────────────────────────────────────────
+var BAND_COUNT = 5;
+var bands = [];
+function initBands() {
+  bands = [];
+  var palette = [
+    [80,  40, 200],
+    [40,  120,255],
+    [120, 40, 255],
+    [20,  180,220],
+    [160, 60, 255]
+  ];
+  for (var i = 0; i < BAND_COUNT; i++) {
+    var c = palette[i % palette.length];
+    bands.push({
+      yBase:  H * (0.15 + i * 0.15),
+      amp:    30 + Math.random() * 60,
+      freq:   0.003 + Math.random() * 0.004,
+      speed:  0.4 + Math.random() * 0.6,
+      phase:  Math.random() * Math.PI * 2,
+      r: c[0], g: c[1], b: c[2],
+      width:  60 + Math.random() * 80
+    });
+  }
+}
+initBands();
+
+// ── Particles ─────────────────────────────────────────────────────────────────
+var PART_COUNT = 60;
+var parts = [];
+function spawnParticle() {
+  var angle = Math.random() * Math.PI * 2;
+  var speed = 0.3 + Math.random() * 0.8;
+  parts.push({
+    x:     Math.random() * W,
+    y:     Math.random() * H,
+    vx:    Math.cos(angle) * speed,
+    vy:    Math.sin(angle) * speed - 0.4,
+    r:     1 + Math.random() * 2,
+    life:  1.0,
+    decay: 0.003 + Math.random() * 0.004,
+    hue:   220 + Math.random() * 80
+  });
+}
+for (var i = 0; i < PART_COUNT; i++) spawnParticle();
+
+// ── Sacred geometry rings ─────────────────────────────────────────────────────
+var rings = [
+  { r: 0,   max: 0,   speed: 0.004, phase: 0 },
+  { r: 0,   max: 0,   speed: 0.003, phase: 1 },
+  { r: 0,   max: 0,   speed: 0.005, phase: 2 }
+];
+function initRings() {
+  var base = Math.min(W, H) * 0.28;
+  rings[0].max = base;
+  rings[1].max = base * 0.65;
+  rings[2].max = base * 0.38;
+  rings.forEach(function(ring) { ring.r = ring.max * 0.8; });
+}
+initRings();
+
+// ── Draw helpers ──────────────────────────────────────────────────────────────
+function drawPolygon(ctx, cx, cy, r, sides, angle) {
+  ctx.beginPath();
+  for (var i = 0; i < sides; i++) {
+    var a = angle + (i / sides) * Math.PI * 2;
+    var x = cx + Math.cos(a) * r;
+    var y = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+// ── Main animation ────────────────────────────────────────────────────────────
+var t = 0;
+var cx, cy;
+
+function drawBackground() {
+  // Deep space gradient
+  var grad = bgc.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W,H)*0.75);
+  grad.addColorStop(0,   'rgba(10, 5, 30, 1)');
+  grad.addColorStop(0.5, 'rgba(5, 3, 18, 1)');
+  grad.addColorStop(1,   'rgba(0, 0, 8, 1)');
+  bgc.fillStyle = grad;
+  bgc.fillRect(0, 0, W, H);
+
+  // Stars
+  for (var i = 0; i < stars.length; i++) {
+    var s = stars[i];
+    var twinkle = 0.5 + 0.5 * Math.sin(t * s.speed + s.phase);
+    bgc.beginPath();
+    bgc.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    bgc.fillStyle = 'rgba(255,255,255,' + (s.alpha * twinkle) + ')';
+    bgc.fill();
+  }
+}
+
+function drawAurora() {
+  for (var i = 0; i < bands.length; i++) {
+    var b = bands[i];
+    var pulse = 0.4 + 0.6 * Math.abs(Math.sin(t * 0.3 + i));
+    var alpha = 0.035 * pulse;
+
+    for (var pass = 0; pass < 3; pass++) {
+      fxc.beginPath();
+      fxc.moveTo(0, b.yBase);
+      for (var x = 0; x <= W; x += 6) {
+        var y = b.yBase
+              + b.amp * Math.sin(x * b.freq + t * b.speed + b.phase)
+              + (b.amp * 0.4) * Math.sin(x * b.freq * 2.3 - t * b.speed * 0.7 + b.phase + 1);
+        fxc.lineTo(x, y);
+      }
+      fxc.lineTo(W, b.yBase + b.width * (pass+1));
+      fxc.lineTo(0, b.yBase + b.width * (pass+1));
+      fxc.closePath();
+
+      var g = fxc.createLinearGradient(0, b.yBase - b.amp, 0, b.yBase + b.width * 3);
+      g.addColorStop(0,   'rgba(' + b.r + ',' + b.g + ',' + b.b + ',0)');
+      g.addColorStop(0.4, 'rgba(' + b.r + ',' + b.g + ',' + b.b + ',' + (alpha*(3-pass)*0.5) + ')');
+      g.addColorStop(1,   'rgba(' + b.r + ',' + b.g + ',' + b.b + ',0)');
+      fxc.fillStyle = g;
+      fxc.fill();
+    }
+  }
+}
+
+function drawSacredGeometry() {
+  cx = W / 2;
+  cy = H / 2;
+  var rot = t * 0.25;
+
+  // Outer halo glow
+  var halo = fxc.createRadialGradient(cx, cy, rings[0].max * 0.6, cx, cy, rings[0].max * 1.3);
+  halo.addColorStop(0,   'rgba(100,60,255,0.08)');
+  halo.addColorStop(0.5, 'rgba(80,40,200,0.04)');
+  halo.addColorStop(1,   'rgba(0,0,0,0)');
+  fxc.fillStyle = halo;
+  fxc.fillRect(0, 0, W, H);
+
+  // Draw rings with rotation and pulsing
+  var ringDefs = [
+    { sides: 6, color: [160,100,255], alpha: 0.55, lineW: 1.2 },
+    { sides: 3, color: [80, 160,255], alpha: 0.45, lineW: 1.0 },
+    { sides: 4, color: [255,160,80 ], alpha: 0.35, lineW: 0.8 }
+  ];
+
+  for (var ri = 0; ri < rings.length; ri++) {
+    var ring = rings[ri];
+    var def  = ringDefs[ri];
+    var pulse = ring.max * (0.85 + 0.15 * Math.sin(t * ring.speed * 8 + ring.phase));
+    var c = def.color;
+
+    // Glow pass
+    fxc.save();
+    fxc.shadowBlur  = 18;
+    fxc.shadowColor = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',0.6)';
+    drawPolygon(fxc, cx, cy, pulse, def.sides, rot * (ri % 2 === 0 ? 1 : -1) + ring.phase);
+    fxc.strokeStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + def.alpha + ')';
+    fxc.lineWidth   = def.lineW * 2;
+    fxc.stroke();
+    fxc.restore();
+
+    // Circle overlay
+    fxc.beginPath();
+    fxc.arc(cx, cy, pulse, 0, Math.PI * 2);
+    fxc.strokeStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (def.alpha * 0.4) + ')';
+    fxc.lineWidth   = 0.5;
+    fxc.stroke();
+  }
+
+  // Central star burst
+  var spokes = 12;
+  var innerR = rings[2].max * 0.15;
+  var outerR = rings[2].max * 0.55;
+  fxc.save();
+  fxc.shadowBlur  = 30;
+  fxc.shadowColor = 'rgba(200,160,255,0.8)';
+  fxc.beginPath();
+  for (var si = 0; si < spokes * 2; si++) {
+    var a  = (si / (spokes * 2)) * Math.PI * 2 + rot * 1.5;
+    var rr = (si % 2 === 0) ? outerR : innerR;
+    var sx = cx + Math.cos(a) * rr;
+    var sy = cy + Math.sin(a) * rr;
+    if (si === 0) fxc.moveTo(sx, sy); else fxc.lineTo(sx, sy);
+  }
+  fxc.closePath();
+  fxc.strokeStyle = 'rgba(220,180,255,0.5)';
+  fxc.lineWidth   = 0.8;
+  fxc.stroke();
+  fxc.restore();
+
+  // Center dot glow
+  var glow = fxc.createRadialGradient(cx, cy, 0, cx, cy, 12);
+  glow.addColorStop(0,   'rgba(255,220,255,0.9)');
+  glow.addColorStop(0.5, 'rgba(160,80,255,0.4)');
+  glow.addColorStop(1,   'rgba(0,0,0,0)');
+  fxc.fillStyle = glow;
+  fxc.fillRect(cx-14, cy-14, 28, 28);
+}
+
+function drawParticles() {
+  for (var i = parts.length - 1; i >= 0; i--) {
+    var p = parts[i];
+    p.x    += p.vx;
+    p.y    += p.vy;
+    p.life -= p.decay;
+    if (p.life <= 0 || p.x < -10 || p.x > W+10 || p.y < -10 || p.y > H+10) {
+      parts.splice(i, 1);
+      spawnParticle();
+      continue;
+    }
+    var a = p.life * 0.7;
+    fxc.beginPath();
+    fxc.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    fxc.fillStyle = 'hsla(' + p.hue + ',100%,80%,' + a + ')';
+    fxc.fill();
+    // tiny glow trail
+    fxc.beginPath();
+    fxc.arc(p.x, p.y, p.r * 2.5, 0, Math.PI * 2);
+    fxc.fillStyle = 'hsla(' + p.hue + ',100%,80%,' + (a * 0.15) + ')';
+    fxc.fill();
+  }
+}
+
+function frame() {
+  t += 0.016;
+
+  // Background (fully opaque — drawn once per frame on bg canvas)
+  drawBackground();
+
+  // FX canvas: fade previous frame gently for trail effect
+  fxc.fillStyle = 'rgba(0,0,8,0.25)';
+  fxc.fillRect(0, 0, W, H);
+
+  drawAurora();
+  drawSacredGeometry();
+  drawParticles();
+
+  requestAnimationFrame(frame);
+}
+frame();
+
+// ── Verse cycling ─────────────────────────────────────────────────────────────
+var vt = document.getElementById('vt');
+var vr = document.getElementById('vr');
+var vi = 0;
+
+function showVerse(index) {
+  vt.classList.remove('visible');
+  vr.classList.remove('visible');
+  setTimeout(function() {
+    vt.textContent = VERSES[index].text;
+    vr.textContent = '\u2014 ' + VERSES[index].ref;
+    setTimeout(function() {
+      vt.classList.add('visible');
+      vr.classList.add('visible');
+    }, 100);
+  }, 600);
+}
+
+function nextVerse() {
+  vt.classList.remove('visible');
+  vr.classList.remove('visible');
+  setTimeout(function() {
+    vi = (vi + 1) % VERSES.length;
+    showVerse(vi);
+  }, 2200);
+}
+
+showVerse(0);
+setInterval(nextVerse, 7000);
+</script>
+</body>
+</html>

@@ -41,4 +41,8 @@
 		  android:title="@string/speak"
 		  android:icon="@drawable/ic_menu_happy"/>
 
+	<item android:id="@+id/visualEffectsDemoButton"
+		  android:title="@string/visual_effects_demo"
+		  android:icon="@android:drawable/ic_menu_gallery"/>
+
 </menu>

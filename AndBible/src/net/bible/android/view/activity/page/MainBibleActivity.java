@@ -149,6 +149,9 @@ public class MainBibleActivity extends CustomTitlebarActivityBase {
 	        case R.id.helpButton:
 	        	handlerIntent = new Intent(this, Help.class);
 	        	break;
+	        case R.id.visualEffectsDemoButton:
+	        	handlerIntent = new Intent(this, VisualEffectsDemo.class);
+	        	break;
 	        }
 	        
 	        if (handlerIntent!=null) {

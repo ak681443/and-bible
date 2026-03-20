@@ -35,6 +35,7 @@
     <string name="history">History</string>
     <string name="speak">Speak</string>
     <string name="help">Help</string>
+    <string name="visual_effects_demo">Visual Effects</string>
     
     <!-- Passage navigation -->
     <string name="choosePassageBookName">Choose Book</string>
